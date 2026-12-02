@@ -1,6 +1,6 @@
 [package]
 name = "turbo-laravel-rust"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Hotwire Turbo for Laravel for Rust: Turbo Streams, Frames, Drive helpers, and Reverb broadcasting"
@@ -10,7 +10,7 @@ repository = "https://github.com/gianargamosa/turbo-laravel-rust"
 documentation = "https://docs.rs/turbo-laravel-rust"
 keywords = ["turbo", "hotwire", "laravel", "reverb", "html-over-the-wire"]
 categories = ["web-programming", "web-programming::http-server"]
-include = ["src/**", "resources/**", "README.md", "LICENSE.md"]
+include = ["/src/**", "/resources/**", "/README.md", "/LICENSE.md", "/CHANGELOG.md"]
 
 [lib]
 name = "turbo"
