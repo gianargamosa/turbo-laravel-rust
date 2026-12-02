@@ -1,0 +1,232 @@
+use std::collections::BTreeMap;
+
+use laravel::broadcast::{PendingChannel, PendingSend};
+use laravel::context;
+use laravel::http::{IntoResponse, Response};
+use laravel::view::{Html, IntoViewData, View, data, view};
+use serde_json::{Value, json};
+
+use crate::request::REQUEST_ID;
+use crate::{BROADCAST_EVENT, STREAM_FORMAT};
+
+/// A single `<turbo-stream>` action.
+///
+/// Return it from a handler to answer with the Turbo Stream content type, combine several with
+/// [`streams`], or send it to other browsers with [`broadcast_to`](Self::broadcast_to).
+///
+/// ```ignore
+/// TurboStream::append("comments").view("comments._comment", data! { comment })
+/// TurboStream::replace(turbo::dom_id("post", post.id)).view("posts._post", data! { post }).morph()
+/// TurboStream::remove("notice")
+/// TurboStream::update("unused").targets(".flash").html(Html::raw("<p>Saved</p>"))
+/// ```
+#[must_use]
+pub struct TurboStream {
+    action: String,
+    target: Target,
+    content: Content,
+    attributes: BTreeMap<String, String>,
+}
+
+enum Target {
+    None,
+    Id(String),
+    Selector(String),
+}
+
+enum Content {
+    None,
+    View(Box<View>),
+    Html(Html),
+}
+
+impl TurboStream {
+    /// Any action on the element with the given id, including custom actions.
+    pub fn action(action: impl Into<String>, target: impl Into<String>) -> Self {
+        Self {
+            action: action.into(),
+            target: Target::Id(target.into()),
+            content: Content::None,
+            attributes: BTreeMap::new(),
+        }
+    }
+
+    /// Append the content inside the target.
+    pub fn append(target: impl Into<String>) -> Self {
+        Self::action("append", target)
+    }
+
+    /// Prepend the content inside the target.
+    pub fn prepend(target: impl Into<String>) -> Self {
+        Self::action("prepend", target)
+    }
+
+    /// Insert the content before the target.
+    pub fn before(target: impl Into<String>) -> Self {
+        Self::action("before", target)
+    }
+
+    /// Insert the content after the target.
+    pub fn after(target: impl Into<String>) -> Self {
+        Self::action("after", target)
+    }
+
+    /// Replace the target's children with the content.
+    pub fn update(target: impl Into<String>) -> Self {
+        Self::action("update", target)
+    }
+
+    /// Replace the target itself with the content.
+    pub fn replace(target: impl Into<String>) -> Self {
+        Self::action("replace", target)
+    }
+
+    /// Remove the target.
+    pub fn remove(target: impl Into<String>) -> Self {
+        Self::action("remove", target)
+    }
+
+    /// Ask the page to refresh itself, morphing when the page opts in with `refreshes_with`.
+    ///
+    /// Inside a request, the stream carries Turbo's request id so the tab that caused the change
+    /// ignores its own refresh.
+    pub fn refresh() -> Self {
+        let stream = Self {
+            action: "refresh".into(),
+            target: Target::None,
+            content: Content::None,
+            attributes: BTreeMap::new(),
+        };
+
+        match context::get_hidden::<String>(REQUEST_ID) {
+            Some(id) => stream.attribute("request-id", id),
+            None => stream,
+        }
+    }
+
+    /// Target every element matching a CSS selector instead of a single id.
+    pub fn targets(mut self, selector: impl Into<String>) -> Self {
+        self.target = Target::Selector(selector.into());
+        self
+    }
+
+    /// Render a view as the stream's content.
+    pub fn view(mut self, name: impl Into<String>, data: impl IntoViewData) -> Self {
+        self.content = Content::View(Box::new(view(name, data)));
+        self
+    }
+
+    /// Use markup as the stream's content. Escape untrusted input before wrapping it in `Html`.
+    pub fn html(mut self, html: Html) -> Self {
+        self.content = Content::Html(html);
+        self
+    }
+
+    /// Morph instead of replacing, for `replace` and `update`.
+    pub fn morph(self) -> Self {
+        self.attribute("method", "morph")
+    }
+
+    /// Add an attribute to the `<turbo-stream>` element.
+    pub fn attribute(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.attributes.insert(name.into(), value.into());
+        self
+    }
+
+    /// Render the `<turbo-stream>` markup.
+    pub fn render(&self) -> laravel::Result<Html> {
+        let content = match &self.content {
+            Content::None => Html::raw(""),
+            Content::View(view) => view.render()?,
+            Content::Html(html) => html.clone(),
+        };
+
+        let (target, targets) = match &self.target {
+            Target::None => (None, None),
+            Target::Id(id) => (Some(id), None),
+            Target::Selector(selector) => (None, Some(selector)),
+        };
+
+        view(
+            "turbo::stream",
+            data! { action => &self.action, target, targets, attrs => &self.attributes },
+        )
+        .with_html("content", content)
+        .render()
+    }
+
+    /// Queue a broadcast of this stream to a channel. Await the result, optionally chaining
+    /// `to_others()` or any other broadcast option first.
+    ///
+    /// Use [`broadcast_to_others`](Self::broadcast_to_others) from model listeners instead, so a
+    /// broadcast failure can't fail a request whose write already succeeded.
+    pub fn broadcast_to(self, channel: PendingChannel) -> laravel::Result<PendingSend<'static, Value>> {
+        Ok(channel.send(BROADCAST_EVENT, self.payload()?))
+    }
+
+    /// Like [`broadcast_to`](Self::broadcast_to), but publishes immediately instead of queueing.
+    pub fn broadcast_now_to(self, channel: PendingChannel) -> laravel::Result<PendingSend<'static, Value>> {
+        Ok(channel.send_now(BROADCAST_EVENT, self.payload()?))
+    }
+
+    /// Queue a broadcast to every browser except the tab that sent the current request, and
+    /// report (rather than return) any failure.
+    pub async fn broadcast_to_others(self, channel: PendingChannel) {
+        let delivered = match self.broadcast_to(channel) {
+            Ok(send) => send.to_others().await,
+            Err(error) => Err(error),
+        };
+
+        if let Err(error) = delivered {
+            laravel::report(error);
+        }
+    }
+
+    fn payload(&self) -> laravel::Result<Value> {
+        Ok(json!({ "message": self.render()?.into_string() }))
+    }
+}
+
+impl IntoResponse for TurboStream {
+    fn into_response(self) -> Response {
+        streams([self]).into_response()
+    }
+}
+
+/// Several [`TurboStream`]s sent in one response.
+#[must_use]
+pub struct TurboStreams(Vec<TurboStream>);
+
+/// Combine several streams into one response.
+///
+/// ```ignore
+/// turbo::streams([
+///     TurboStream::prepend("posts").view("posts._post", data! { post }),
+///     TurboStream::update("new_post").html(Html::raw("")),
+/// ])
+/// ```
+pub fn streams(streams: impl IntoIterator<Item = TurboStream>) -> TurboStreams {
+    TurboStreams(streams.into_iter().collect())
+}
+
+impl TurboStreams {
+    /// Render every stream's markup, in order.
+    pub fn render(&self) -> laravel::Result<Html> {
+        let mut markup = String::new();
+
+        for stream in &self.0 {
+            markup.push_str(stream.render()?.as_str());
+        }
+
+        Ok(Html::raw(markup))
+    }
+}
+
+impl IntoResponse for TurboStreams {
+    fn into_response(self) -> Response {
+        match self.render() {
+            Ok(html) => html.into_response().with_header("content-type", STREAM_FORMAT),
+            Err(error) => error.into_response(),
+        }
+    }
+}

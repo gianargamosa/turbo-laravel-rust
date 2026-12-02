@@ -1,0 +1,2 @@
+{% from "turbo::macros" import stream %}
+{%- call stream(action, target=target, targets=targets, attrs=attrs) %}{{ content }}{% endcall -%}

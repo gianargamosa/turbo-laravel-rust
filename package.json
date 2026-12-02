@@ -1,0 +1,36 @@
+{
+    "name": "turbo-laravel-rust",
+    "version": "0.1.0",
+    "description": "Browser companion for the turbo-laravel-rust crate: Turbo Streams over Laravel Echo and Reverb",
+    "keywords": [
+        "echo",
+        "hotwire",
+        "laravel",
+        "reverb",
+        "turbo"
+    ],
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/gianargamosa/turbo-laravel-rust.git"
+    },
+    "files": [
+        "js/index.js",
+        "README.md",
+        "LICENSE.md"
+    ],
+    "type": "module",
+    "main": "js/index.js",
+    "exports": {
+        ".": "./js/index.js"
+    },
+    "peerDependencies": {
+        "@hotwired/turbo": "^8.0.0",
+        "laravel-echo": "^2.0.0"
+    },
+    "peerDependenciesMeta": {
+        "laravel-echo": {
+            "optional": true
+        }
+    }
+}
