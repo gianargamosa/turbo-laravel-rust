@@ -1,18 +1,57 @@
 # Changelog
 
-## 0.1.1 - 2026-12-02
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). The Rust crate and the JavaScript companion share
+version numbers.
+
+## [Unreleased]
+
+## [0.1.1] - 2026-12-02
 
 ### Fixed
 
-- The published crate could include stray `README.md` and `LICENSE.md` files from nested folders, such as `node_modules`. The `include` patterns now match the package root only.
+- The published crate no longer picks up `README.md` or `LICENSE.md` files from nested folders such as
+  `node_modules`. The crate's `include` patterns now match the package root only.
 
 ### Added
 
-- Tests for stream escaping, view content, render failures, every stream action, redirects other than `302`, the `turbo_frame` view variable, all template macros, `broadcast_now_to`, and `broadcast_to_others` excluding the sender and reporting failures.
-- JavaScript tests (Vitest and happy-dom) for `connectEcho` and `<turbo-echo-stream-source>`.
-- A GitHub Actions workflow running formatting, Clippy, the tests, docs, and a publish dry run.
-- README notes on running the tests and on bundles that contain two copies of Turbo.
+- `CHANGELOG.md`, published with the crate and the JavaScript package.
+- Tests for the parts of the crate that had none:
+  - escaping of stream targets, attributes, and view content;
+  - every stream action and custom attributes;
+  - a stream that fails to render becoming an error response;
+  - `301` and `307` redirects being left unchanged;
+  - the `turbo_frame` view variable;
+  - every template macro and the `dom_id` template function;
+  - `broadcast_now_to`;
+  - `broadcast_to_others` excluding the sender's socket and reporting failures.
+- JavaScript tests for `connectEcho` and `<turbo-echo-stream-source>`, using Vitest and happy-dom.
+- A GitHub Actions workflow running formatting, Clippy, the tests, docs, and a publish dry run on Rust 1.99 and stable.
+- README sections on running the tests and on bundles that contain two copies of Turbo.
 
-## 0.1.0 - 2026-12-02
+### Changed
 
-- Initial release.
+- The README's npm install instruction pins `#v0.1.1`.
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- `TurboStream` responses: `append`, `prepend`, `before`, `after`, `update`, `replace`, `remove`, `refresh`,
+  custom actions, CSS-selector targets, and morphing.
+- `turbo::streams` for several streams in one response.
+- Broadcasting streams over Laravel Reverb with `broadcast_to`, `broadcast_now_to`, and `broadcast_to_others`.
+- `wants_stream`, `frame`, and `submitted_from_frame` request helpers.
+- Rails-style `dom_id`, in Rust and in templates.
+- The `handle_turbo_requests` middleware: `303` redirects after Turbo form submissions, the `turbo_frame` view
+  variable, and request-id tracking for refreshes.
+- `turbo::macros` templates for frames, streams, stream sources, and Turbo `<meta>` tags.
+- `TurboServiceProvider` to register the views, the template function, and the middleware.
+- `turbo::testing::TurboRequests` test helpers.
+- The JavaScript companion: `connectEcho` and the `<turbo-echo-stream-source>` element.
+
+[Unreleased]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/gianargamosa/turbo-laravel-rust/releases/tag/v0.1.0
