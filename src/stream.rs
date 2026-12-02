@@ -7,6 +7,7 @@ use laravel::view::{Html, IntoViewData, View, data, view};
 use serde_json::{Value, json};
 
 use crate::request::REQUEST_ID;
+use crate::target::{Kind, Selector, Target};
 use crate::{BROADCAST_EVENT, STREAM_FORMAT};
 
 /// A single `<turbo-stream>` action.
@@ -18,22 +19,18 @@ use crate::{BROADCAST_EVENT, STREAM_FORMAT};
 /// TurboStream::append("comments").view("comments._comment", data! { comment })
 /// TurboStream::replace(turbo::dom_id("post", post.id)).view("posts._post", data! { post }).morph()
 /// TurboStream::remove("notice")
-/// TurboStream::update("unused").targets(".flash").html(Html::raw("<p>Saved</p>"))
+/// TurboStream::update(Selector::new(".flash")).html(Html::raw("<p>Saved</p>"))
 /// ```
 #[must_use]
+#[derive(Debug, Clone)]
 pub struct TurboStream {
     action: String,
-    target: Target,
+    target: Option<Target>,
     content: Content,
     attributes: BTreeMap<String, String>,
 }
 
-enum Target {
-    None,
-    Id(String),
-    Selector(String),
-}
-
+#[derive(Debug, Clone)]
 enum Content {
     None,
     View(Box<View>),
@@ -41,48 +38,48 @@ enum Content {
 }
 
 impl TurboStream {
-    /// Any action on the element with the given id, including custom actions.
-    pub fn action(action: impl Into<String>, target: impl Into<String>) -> Self {
+    /// Any action on the target, including custom actions.
+    pub fn action(action: impl Into<String>, target: impl Into<Target>) -> Self {
         Self {
             action: action.into(),
-            target: Target::Id(target.into()),
+            target: Some(target.into()),
             content: Content::None,
             attributes: BTreeMap::new(),
         }
     }
 
     /// Append the content inside the target.
-    pub fn append(target: impl Into<String>) -> Self {
+    pub fn append(target: impl Into<Target>) -> Self {
         Self::action("append", target)
     }
 
     /// Prepend the content inside the target.
-    pub fn prepend(target: impl Into<String>) -> Self {
+    pub fn prepend(target: impl Into<Target>) -> Self {
         Self::action("prepend", target)
     }
 
     /// Insert the content before the target.
-    pub fn before(target: impl Into<String>) -> Self {
+    pub fn before(target: impl Into<Target>) -> Self {
         Self::action("before", target)
     }
 
     /// Insert the content after the target.
-    pub fn after(target: impl Into<String>) -> Self {
+    pub fn after(target: impl Into<Target>) -> Self {
         Self::action("after", target)
     }
 
     /// Replace the target's children with the content.
-    pub fn update(target: impl Into<String>) -> Self {
+    pub fn update(target: impl Into<Target>) -> Self {
         Self::action("update", target)
     }
 
     /// Replace the target itself with the content.
-    pub fn replace(target: impl Into<String>) -> Self {
+    pub fn replace(target: impl Into<Target>) -> Self {
         Self::action("replace", target)
     }
 
     /// Remove the target.
-    pub fn remove(target: impl Into<String>) -> Self {
+    pub fn remove(target: impl Into<Target>) -> Self {
         Self::action("remove", target)
     }
 
@@ -93,7 +90,7 @@ impl TurboStream {
     pub fn refresh() -> Self {
         let stream = Self {
             action: "refresh".into(),
-            target: Target::None,
+            target: None,
             content: Content::None,
             attributes: BTreeMap::new(),
         };
@@ -105,8 +102,9 @@ impl TurboStream {
     }
 
     /// Target every element matching a CSS selector instead of a single id.
+    #[deprecated(since = "0.1.2", note = "pass `Selector::new(..)` as the target instead")]
     pub fn targets(mut self, selector: impl Into<String>) -> Self {
-        self.target = Target::Selector(selector.into());
+        self.target = Some(Selector::new(selector).into());
         self
     }
 
@@ -142,9 +140,9 @@ impl TurboStream {
         };
 
         let (target, targets) = match &self.target {
-            Target::None => (None, None),
-            Target::Id(id) => (Some(id), None),
-            Target::Selector(selector) => (None, Some(selector)),
+            None => (None, None),
+            Some(Target(Kind::Id(id))) => (Some(id), None),
+            Some(Target(Kind::Selector(selector))) => (None, Some(selector)),
         };
 
         view(
@@ -194,7 +192,10 @@ impl IntoResponse for TurboStream {
 }
 
 /// Several [`TurboStream`]s sent in one response.
+///
+/// Build one with [`streams`], or collect it from an iterator of streams.
 #[must_use]
+#[derive(Debug, Clone, Default)]
 pub struct TurboStreams(Vec<TurboStream>);
 
 /// Combine several streams into one response.
@@ -206,7 +207,19 @@ pub struct TurboStreams(Vec<TurboStream>);
 /// ])
 /// ```
 pub fn streams(streams: impl IntoIterator<Item = TurboStream>) -> TurboStreams {
-    TurboStreams(streams.into_iter().collect())
+    streams.into_iter().collect()
+}
+
+impl FromIterator<TurboStream> for TurboStreams {
+    fn from_iter<I: IntoIterator<Item = TurboStream>>(streams: I) -> Self {
+        Self(streams.into_iter().collect())
+    }
+}
+
+impl Extend<TurboStream> for TurboStreams {
+    fn extend<I: IntoIterator<Item = TurboStream>>(&mut self, streams: I) {
+        self.0.extend(streams);
+    }
 }
 
 impl TurboStreams {

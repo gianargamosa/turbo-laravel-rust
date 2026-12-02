@@ -1,6 +1,6 @@
 [package]
 name = "turbo-laravel-rust"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.99"
 description = "Hotwire Turbo for Laravel for Rust: Turbo Streams, Frames, Drive helpers, and Reverb broadcasting"
