@@ -1,6 +1,6 @@
 {
     "name": "turbo-laravel-rust",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "Browser companion for the turbo-laravel-rust crate: Turbo Streams over Laravel Echo and Reverb",
     "keywords": [
         "echo",

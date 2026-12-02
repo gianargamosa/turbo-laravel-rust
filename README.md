@@ -87,7 +87,7 @@ The provider registers:
 npm install @hotwired/turbo github:gianargamosa/turbo-laravel-rust
 ```
 
-The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.1`.
+The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.2`.
 
 Import Turbo once, from the entry point your layout loads:
 
@@ -259,7 +259,7 @@ A Turbo Stream response changes several parts of the page at once: append a comm
 ### Building streams
 
 ```rust
-use turbo::TurboStream;
+use turbo::{Selector, TurboStream};
 
 TurboStream::append("comments").view("posts.comments._comment", data! { post, comment })
 TurboStream::prepend("posts").view("posts._post", data! { post })
@@ -268,12 +268,14 @@ TurboStream::update("new_post").html(Html::raw(""))
 TurboStream::remove(turbo::dom_id("comment", comment.id))
 TurboStream::before("comment_7").view(...)
 TurboStream::after("comment_7").view(...)
+TurboStream::update(Selector::new(".unread-count")).html(Html::raw("0"))
 TurboStream::refresh()
 ```
 
+The target is an element id: a `&str`, a `String`, or a `dom_id(..)`. To act on every element matching a CSS selector, pass a `Selector` instead.
+
 - `.view(name, data)` renders a view as the stream's content.
 - `.html(Html)` uses markup you already have. Escape anything untrusted first.
-- `.targets(".selector")` targets every element matching a CSS selector instead of one id.
 - `.morph()` morphs instead of replacing, for `replace` and `update`.
 - `.attribute(name, value)` adds any other attribute to the `<turbo-stream>` element.
 - `TurboStream::action("highlight", "post_7")` builds a [custom action](https://turbo.hotwired.dev/handbook/streams#custom-actions).
@@ -292,6 +294,14 @@ if turbo::wants_stream(&request) {
 }
 
 Ok(redirect!(super::show, &post).into_response())
+```
+
+`TurboStreams` also collects from an iterator, so you can build streams in a loop:
+
+```rust
+let streams: TurboStreams = removed.iter()
+    .map(|comment| TurboStream::remove(turbo::dom_id("comment", comment.id)))
+    .collect();
 ```
 
 Both set `Content-Type: text/vnd.turbo-stream.html`. Keep the redirect as the fallback, so the page also works without JavaScript.
@@ -732,16 +742,18 @@ assert!(message.payload["message"].as_str().unwrap().contains(&format!(r#"id="co
 | --- | --- |
 | `TurboServiceProvider` | Registers views, the `dom_id` function, and the middleware. |
 | `handle_turbo_requests` | `web` middleware: `303` redirects, the `turbo_frame` view variable, request-id tracking. |
-| `TurboStream::{append, prepend, before, after, update, replace, remove}(target)` | A stream action on the element with that id. |
+| `TurboStream::{append, prepend, before, after, update, replace, remove}(target)` | A stream action on the element with that id, or on every element matching a `Selector`. |
 | `TurboStream::refresh()` | A page refresh, tagged with the current Turbo request id. |
 | `TurboStream::action(action, target)` | Any action, including custom ones. |
 | `.view(name, data)` / `.html(Html)` | The stream's content. |
-| `.targets(selector)` / `.morph()` / `.attribute(name, value)` | Target a CSS selector, morph, or add attributes. |
+| `.morph()` / `.attribute(name, value)` | Morph instead of replacing, or add attributes. |
 | `.render()` | The stream's markup as `Html`. |
 | `.broadcast_to(channel)` | Queue a broadcast; returns the framework's `PendingSend` to configure and await. |
 | `.broadcast_now_to(channel)` | Publish immediately. |
 | `.broadcast_to_others(channel)` | Queue to everyone except the current tab; failures are reported. |
-| `streams([...])` | Several streams in one response. |
+| `streams([...])` / `TurboStreams` | Several streams in one response. `TurboStreams` also implements `FromIterator` and `Extend`. |
+| `Selector::new(css)` | A CSS-selector target, for streams that act on every matching element. |
+| `Target` | What a stream acts on. Built from an id string or a `Selector`; you rarely name it. |
 | `wants_stream(&request)` | The client accepts Turbo Streams. |
 | `frame(&request)` | The requesting frame's id. |
 | `submitted_from_frame(&request)` | A Turbo form submitted from inside a frame. |

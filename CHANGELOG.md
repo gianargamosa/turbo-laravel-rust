@@ -8,6 +8,23 @@ version numbers.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-02
+
+### Added
+
+- `Selector`, a CSS-selector target: `TurboStream::update(Selector::new(".flash"))`.
+- `Target`, the type stream constructors now accept as `impl Into<Target>`. It's built from `&str`, `String`, `&String`, `&mut str`, `Box<str>`, `Cow<str>`, `char`, or a `Selector`.
+- `Debug` and `Clone` for `TurboStream` and `TurboStreams`, and `Default` for `TurboStreams`.
+- `FromIterator<TurboStream>` and `Extend<TurboStream>` for `TurboStreams`, so streams can be collected from an iterator.
+
+### Changed
+
+- Stream constructors take `impl Into<Target>` instead of `impl Into<String>`. Every standard-library string type still works. If you pass your own type that converts into `String`, convert it first: `TurboStream::remove(String::from(id))`.
+
+### Deprecated
+
+- `TurboStream::targets`, which replaced a placeholder id with a selector. Pass `Selector::new(..)` as the target instead.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed
@@ -52,6 +69,7 @@ version numbers.
 - `turbo::testing::TurboRequests` test helpers.
 - The JavaScript companion: `connectEcho` and the `<turbo-echo-stream-source>` element.
 
-[Unreleased]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gianargamosa/turbo-laravel-rust/releases/tag/v0.1.0

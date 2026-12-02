@@ -5,7 +5,7 @@ use laravel::testing::prelude::*;
 use laravel::view::{Html, data, view};
 use serde::Serialize;
 use turbo::testing::TurboRequests;
-use turbo::{TurboServiceProvider, TurboStream};
+use turbo::{Selector, Target, TurboServiceProvider, TurboStream, TurboStreams};
 
 struct Fixtures;
 
@@ -47,7 +47,7 @@ fn configure() -> ApplicationBuilder {
                     turbo::streams([
                         TurboStream::append("messages").html(Html::raw("<p>Hello</p>")),
                         TurboStream::remove(turbo::dom_id("message", 1)),
-                        TurboStream::replace("unused").targets(".notice").morph(),
+                        TurboStream::replace(Selector::new(".notice")).morph(),
                     ])
                 });
                 route.post("/streams/view", async || {
@@ -350,4 +350,84 @@ fn dom_ids_follow_rails_conventions() {
         turbo::template_dom_id("post".into(), None, Some("draft".into())),
         "draft_post"
     );
+}
+
+#[laravel::test(app = create)]
+async fn targets_accept_ids_and_selectors(_app: Application) -> laravel::Result<()> {
+    use std::borrow::Cow;
+
+    let id = String::from("comment_7");
+
+    for target in [
+        Target::from("comment_7"),
+        Target::from(id.clone()),
+        Target::from(&id),
+        Target::from(Box::<str>::from("comment_7")),
+        Target::from(Cow::Borrowed("comment_7")),
+        Target::from(turbo::dom_id("comment", 7)),
+    ] {
+        assert_eq!(
+            TurboStream::remove(target).render()?.as_str(),
+            r#"<turbo-stream action="remove" target="comment_7"></turbo-stream>"#
+        );
+    }
+
+    assert_eq!(
+        TurboStream::remove(Selector::new(".flash")).render()?.as_str(),
+        r#"<turbo-stream action="remove" targets=".flash"></turbo-stream>"#
+    );
+    assert_eq!(Selector::new(".flash").as_str(), ".flash");
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_deprecated_targets_builder_still_works(_app: Application) -> laravel::Result<()> {
+    #[allow(deprecated)]
+    let stream = TurboStream::remove("unused").targets(".flash");
+
+    assert_eq!(
+        stream.render()?.as_str(),
+        r#"<turbo-stream action="remove" targets=".flash"></turbo-stream>"#
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn streams_collect_and_extend_from_iterators(_app: Application) -> laravel::Result<()> {
+    let mut streams: TurboStreams = [1, 2]
+        .into_iter()
+        .map(|id| TurboStream::remove(turbo::dom_id("comment", id)))
+        .collect();
+
+    streams.extend([TurboStream::remove("comment_3")]);
+
+    assert_eq!(
+        streams.render()?.as_str(),
+        concat!(
+            r#"<turbo-stream action="remove" target="comment_1"></turbo-stream>"#,
+            r#"<turbo-stream action="remove" target="comment_2"></turbo-stream>"#,
+            r#"<turbo-stream action="remove" target="comment_3"></turbo-stream>"#,
+        )
+    );
+    assert_eq!(TurboStreams::default().render()?.as_str(), "");
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn streams_can_be_cloned_and_debugged(_app: Application) -> laravel::Result<()> {
+    let stream = TurboStream::append("messages").html(Html::raw("<p>Hi</p>"));
+    let copy = stream.clone();
+
+    assert_eq!(stream.render()?.as_str(), copy.render()?.as_str());
+
+    let debug = format!("{stream:?}");
+    assert!(
+        debug.contains("TurboStream") && debug.contains("append") && debug.contains("messages"),
+        "{debug}"
+    );
+
+    Ok(())
 }

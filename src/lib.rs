@@ -27,6 +27,7 @@ mod middleware;
 mod provider;
 mod request;
 mod stream;
+mod target;
 pub mod testing;
 
 pub use dom_id::{dom_id, template_dom_id};
@@ -34,6 +35,7 @@ pub use middleware::handle_turbo_requests;
 pub use provider::TurboServiceProvider;
 pub use request::{frame, submitted_from_frame, wants_stream};
 pub use stream::{TurboStream, TurboStreams, streams};
+pub use target::{Selector, Target};
 
 /// The MIME type of Turbo Stream responses.
 pub const STREAM_FORMAT: &str = "text/vnd.turbo-stream.html";
