@@ -1,0 +1,14 @@
+{% import "turbo::macros" as turbo %}
+{% call turbo.frame("post_1", attrs={"class": "card"}) %}<p>Post</p>{% endcall %}
+{{ turbo.frame("stats", src="/stats", loading="lazy", target="_top") }}
+{% call turbo.stream("append", target="comments") %}<p>Hi</p>{% endcall %}
+{% call turbo.stream("remove", target="comment_1") %}<p>ignored</p>{% endcall %}
+{{ turbo.stream("update", targets=".flash", attrs={"method": "morph"}) }}
+{{ turbo.stream_from("posts.1") }}
+{{ turbo.stream_from("posts", type="public") }}
+{{ turbo.refreshes_with(method="morph", scroll="preserve") }}
+{{ turbo.exempts_page_from_cache() }}
+{{ turbo.exempts_page_from_preview() }}
+{{ turbo.page_requires_reload() }}
+{{ turbo.page_view_transition() }}
+{{ dom_id("post") }} {{ dom_id("post", 4, "edit") }}

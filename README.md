@@ -87,7 +87,7 @@ The provider registers:
 npm install @hotwired/turbo github:gianargamosa/turbo-laravel-rust
 ```
 
-The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.0`.
+The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.1`.
 
 Import Turbo once, from the entry point your layout loads:
 
@@ -801,6 +801,14 @@ HTML formatters don't understand Jinja and rewrite expressions such as `merge(id
 fmt: { ignorePatterns: ['**/*.md', '**/resources/views/**'] },
 ```
 
+### Broadcasts arrive but nothing changes on the page
+
+Your bundle may contain two copies of Turbo, so the stream source is connected to one that isn't driving the page. This happens when you link a local checkout of this package that has its own `node_modules`. Tell Vite to use a single copy:
+
+```ts
+resolve: { dedupe: ['@hotwired/turbo', 'laravel-echo'] },
+```
+
 ### Page scripts stop working after navigation
 
 Turbo doesn't reload scripts between visits. Move setup code into a `turbo:load` listener, and clean up in `turbo:before-render`.
@@ -811,6 +819,16 @@ Turbo doesn't reload scripts between visits. Move setup code into a `turbo:load`
 - **Model broadcasting.** There is no `Broadcasts` trait yet. Write listeners for `Created`, `Updated`, and `Deleted` model events, as in the example. Rust models have no runtime class names to derive partial and channel names from, so being explicit is the cost.
 - **Validation redirects.** turbo-laravel re-renders `*.create`/`*.edit` routes with `422` by guessing route names. Here you render the form with `422` yourself, which the framework's `request.validate()` makes short.
 - **Not included:** Hotwire Native navigation helpers, refresh debouncing, and an install command.
+
+## Contributing
+
+```shell
+cargo test                              # Rust tests
+cargo clippy --all-targets -- -D warnings
+npm install && npm test                 # JavaScript tests (Vitest + happy-dom)
+```
+
+CI runs both suites, plus `cargo fmt --check`, docs and a publish dry run, on every push and pull request.
 
 ## License
 
