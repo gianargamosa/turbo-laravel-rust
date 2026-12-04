@@ -8,6 +8,12 @@ version numbers.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-04
+
+### Fixed
+
+- `<turbo-echo-stream-source>` elements on a freshly loaded page now subscribe. Importing the module defined the element before `connectEcho` ran, so a page's sources connected without Echo and never subscribed; only sources added by a later Turbo visit did. `connectEcho` now subscribes the sources already on the page.
+
 ## [0.1.2] - 2026-12-02
 
 ### Added
@@ -69,7 +75,8 @@ version numbers.
 - `turbo::testing::TurboRequests` test helpers.
 - The JavaScript companion: `connectEcho` and the `<turbo-echo-stream-source>` element.
 
-[Unreleased]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/gianargamosa/turbo-laravel-rust/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gianargamosa/turbo-laravel-rust/releases/tag/v0.1.0
