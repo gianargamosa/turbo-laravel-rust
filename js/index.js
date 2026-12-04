@@ -23,6 +23,17 @@ export function connectEcho(instance) {
             event.detail.fetchOptions.headers['X-Socket-ID'] = socketId;
         }
     });
+
+    // Importing this module defines the element, so the sources on a freshly loaded page connected
+    // before Echo was here. A failure is reported, as it would be from `connectedCallback`, rather
+    // than thrown into the app's setup...
+    for (const source of document.querySelectorAll('turbo-echo-stream-source')) {
+        try {
+            source.listen();
+        } catch (error) {
+            (globalThis.reportError ?? console.error)(error);
+        }
+    }
 }
 
 /**
@@ -35,10 +46,7 @@ export function connectEcho(instance) {
 export class TurboEchoStreamSourceElement extends HTMLElement {
     connectedCallback() {
         connectStreamSource(this);
-
-        this.subscription = this.subscribe()?.listen(BROADCAST_EVENT, ({ message }) => {
-            this.dispatchEvent(new MessageEvent('message', { data: message }));
-        });
+        this.listen();
     }
 
     disconnectedCallback() {
@@ -48,6 +56,14 @@ export class TurboEchoStreamSourceElement extends HTMLElement {
             echo.leave(this.channel);
             this.subscription = null;
         }
+    }
+
+    listen() {
+        if (this.subscription || !this.isConnected) return;
+
+        this.subscription = this.subscribe()?.listen(BROADCAST_EVENT, ({ message }) => {
+            this.dispatchEvent(new MessageEvent('message', { data: message }));
+        });
     }
 
     subscribe() {
