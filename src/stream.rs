@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use laravel::broadcast::{PendingChannel, PendingSend};
 use laravel::context;
 use laravel::http::{IntoResponse, Response};
-use laravel::view::{Html, IntoViewData, View, data, view};
+use laravel::view::{Attributes, Html, IntoViewData, View, view};
 use serde_json::{Value, json};
 
 use crate::request::REQUEST_ID;
@@ -132,25 +132,43 @@ impl TurboStream {
     }
 
     /// Render the `<turbo-stream>` markup.
+    ///
+    /// The element is built here rather than in a view, since rendering a view costs far more than
+    /// the element itself, and replies stream in as one stream per piece of text.
     pub fn render(&self) -> laravel::Result<Html> {
-        let content = match &self.content {
-            Content::None => Html::raw(""),
-            Content::View(view) => view.render()?,
-            Content::Html(html) => html.clone(),
-        };
+        let mut markup = format!("<turbo-stream {}>", self.element_attributes()?);
 
-        let (target, targets) = match &self.target {
-            None => (None, None),
-            Some(Target(Kind::Id(id))) => (Some(id), None),
-            Some(Target(Kind::Selector(selector))) => (None, Some(selector)),
-        };
+        if !matches!(self.action.as_str(), "remove" | "refresh") {
+            markup.push_str("<template>");
+            match &self.content {
+                Content::None => {}
+                Content::View(view) => markup.push_str(view.render()?.as_str()),
+                Content::Html(html) => markup.push_str(html.as_str()),
+            }
+            markup.push_str("</template>");
+        }
+        markup.push_str("</turbo-stream>");
 
-        view(
-            "turbo::stream",
-            data! { action => &self.action, target, targets, attrs => &self.attributes },
-        )
-        .with_html("content", content)
-        .render()
+        Ok(Html::raw(markup))
+    }
+
+    /// `action` and the target first, then the added attributes, which replace them when they
+    /// share a name.
+    fn element_attributes(&self) -> laravel::Result<Attributes> {
+        let mut element = Attributes::new();
+        element.insert("action", self.action.as_str())?;
+        match &self.target {
+            None => {}
+            Some(Target(Kind::Id(id))) => element.insert("target", id.as_str())?,
+            Some(Target(Kind::Selector(selector))) => element.insert("targets", selector.as_str())?,
+        }
+
+        let mut added = Attributes::new();
+        for (name, value) in &self.attributes {
+            added.insert(name, value.as_str())?;
+        }
+
+        Ok(added.merge(element))
     }
 
     /// Queue a broadcast of this stream to a channel. Await the result, optionally chaining
