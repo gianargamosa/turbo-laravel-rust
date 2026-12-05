@@ -365,7 +365,7 @@ The `stream` macro renders the same markup inside a template, for example in a v
 | 10 streams with views | 0.30 ms |
 | 100 streams with views | 3.0 ms |
 
-These are Criterion's estimates from `cargo bench --bench streams` on an AMD Ryzen 7 5700X, in release mode. Before 0.1.4 the element was rendered through a Jinja view, which added about 80 µs to every stream.
+These are Criterion's estimates from `cargo bench --bench streams` on a desktop machine, in release mode. Absolute times depend on your hardware; the comparisons between rows hold. Before 0.1.4 the element was rendered through a Jinja view, which added about 80 µs to every stream.
 
 To measure on your own machine, run the benchmarks from a checkout of this repository:
 
