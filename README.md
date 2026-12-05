@@ -351,6 +351,31 @@ The `stream` macro renders the same markup inside a template, for example in a v
 {{ turbo.stream("update", targets=".flash", attrs={"method": "morph"}) }}
 ```
 
+### Performance
+
+`TurboStream` builds the `<turbo-stream>` element in Rust, so a stream costs about what its content does. A stream with a view is about as fast as rendering that view on its own. This matters most when you send many small streams, such as an AI reply that streams in one piece of text at a time.
+
+| Benchmark | Time |
+|---|---|
+| `remove`, no content | 0.29 µs |
+| `append` with `Html` content | 0.33 µs |
+| `replace` a `Selector` with morphing | 0.48 µs |
+| `append` with a one-line view | 30.7 µs |
+| The same view rendered alone, without a stream | 29.1 µs |
+| 10 streams with views | 0.30 ms |
+| 100 streams with views | 3.0 ms |
+
+These are Criterion's estimates from `cargo bench --bench streams` on an AMD Ryzen 7 5700X, in release mode. Before 0.1.4 the element was rendered through a Jinja view, which added about 80 µs to every stream.
+
+To measure on your own machine, run the benchmarks from a checkout of this repository:
+
+```shell
+cargo bench --bench streams              # every benchmark
+cargo bench --bench streams -- render/   # only single streams
+```
+
+Criterion keeps each run's results in `target/criterion` and reports the change from the previous run, so you can benchmark a change against `main`.
+
 ## Broadcasting
 
 Broadcasting sends the same streams to every other browser viewing a page, over [Laravel Reverb](https://laravel.com/rust/docs/broadcasting). When one person comments, everyone else sees it appear.
@@ -838,6 +863,7 @@ Turbo doesn't reload scripts between visits. Move setup code into a `turbo:load`
 cargo test                              # Rust tests
 cargo clippy --all-targets -- -D warnings
 npm install && npm test                 # JavaScript tests (Vitest + happy-dom)
+cargo bench --bench streams             # rendering benchmarks (see Performance)
 ```
 
 CI runs both suites, plus `cargo fmt --check`, docs and a publish dry run, on every push and pull request.

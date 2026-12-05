@@ -16,7 +16,7 @@ version numbers.
 
 ### Added
 
-- Rendering benchmarks: `cargo bench --bench streams`.
+- Rendering benchmarks (`cargo bench --bench streams`) and a Performance section in the README.
 
 ## [0.1.3] - 2026-12-04
 
