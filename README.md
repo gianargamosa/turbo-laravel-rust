@@ -87,7 +87,7 @@ The provider registers:
 npm install @hotwired/turbo github:gianargamosa/turbo-laravel-rust
 ```
 
-The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.3`.
+The browser companion installs straight from this repository; pin a release with `github:gianargamosa/turbo-laravel-rust#v0.1.4`.
 
 Import Turbo once, from the entry point your layout loads:
 
